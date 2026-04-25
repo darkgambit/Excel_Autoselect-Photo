@@ -1,0 +1,66 @@
+Private Sub Worksheet_Change(ByVal Target As Range)
+    Dim lookupCell As Range
+    Dim photoArea As Range
+    Dim folderPath As String
+    Dim buildingName As String
+    Dim filePath As String
+    Dim ext As Variant
+    Dim shp As Shape
+    
+    '--- CONFIGURE THESE ---
+    Set lookupCell = Me.Range("B2")          'cell where you select building name
+    Set photoArea = Me.Range("D2:G15")       'area where photo should appear
+    folderPath = "C:\BuildingPhotos\"        '<< CHANGE THIS
+    '-----------------------
+
+    If Intersect(Target, lookupCell) Is Nothing Then Exit Sub
+    
+    buildingName = Trim(lookupCell.Value)
+    If buildingName = "" Then Exit Sub
+    
+    'Remove old picture(s) previously inserted by this macro
+    For Each shp In Me.Shapes
+        If shp.Name Like "BldgPhoto_*" Then shp.Delete
+    Next shp
+    
+    'Try common image extensions
+    filePath = ""
+    For Each ext In Array(".jpg", ".jpeg", ".png", ".bmp", ".gif")
+        If Dir(folderPath & buildingName & ext) <> "" Then
+            filePath = folderPath & buildingName & ext
+            Exit For
+        End If
+    Next ext
+    
+    If filePath = "" Then
+        MsgBox "No photo found for: " & buildingName, vbExclamation
+        Exit Sub
+    End If
+    
+    'Insert picture
+    Set shp = Me.Shapes.AddPicture( _
+        Filename:=filePath, _
+        LinkToFile:=msoFalse, _
+        SaveWithDocument:=msoTrue, _
+        Left:=photoArea.Left, _
+        Top:=photoArea.Top, _
+        Width:=-1, _
+        Height:=-1 _
+    )
+    
+    'Name it so we can delete/replace next time
+    shp.Name = "BldgPhoto_" & Replace(buildingName, " ", "_")
+    
+    'Fit picture into the area (keep aspect ratio)
+    shp.LockAspectRatio = msoTrue
+    
+    'Resize to fit width first
+    shp.Width = photoArea.Width
+    If shp.Height > photoArea.Height Then
+        shp.Height = photoArea.Height
+    End If
+    
+    'Center inside the photo area
+    shp.Left = photoArea.Left + (photoArea.Width - shp.Width) / 2
+    shp.Top = photoArea.Top + (photoArea.Height - shp.Height) / 2
+End Sub
